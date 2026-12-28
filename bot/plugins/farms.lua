@@ -534,3 +534,17 @@ bot.tool{
         return { on = feeding, feeders = FEEDERS, routes = routes, last = feed_log }
     end,
 }
+
+-- Tending: a farm that needs a hand gets the Hauler's. Every 5 minutes: a melon or pumpkin stem that is gone is put back
+-- on its farmland. The blast furnace needs ore and the iron golem farm villagers: those are still done by hand.
+local STEMS = { { 604, 62, 1586, "melon_stem" }, { 611, 62, 1586, "pumpkin_stem" } }
+bot.every(300, function()
+    if not feeding then return end
+    for _, s in ipairs(STEMS) do
+        local b = call("get_block", { bot = FEEDERS[1], x = s[1], y = s[2] + 1, z = s[3] })
+        if b and b.block == "minecraft:air" then
+            call("chat", { bot = TP_BOT, message = ("/setblock %d %d %d minecraft:farmland[moisture=7]"):format(s[1], s[2], s[3]) })
+            call("chat", { bot = TP_BOT, message = ("/setblock %d %d %d minecraft:%s[age=0]"):format(s[1], s[2] + 1, s[3], s[4]) })
+        end
+    end
+end)
