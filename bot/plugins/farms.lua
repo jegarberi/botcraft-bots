@@ -564,6 +564,13 @@ bot.every(300, function()
     cmd("/data merge block 603 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
     cmd("/data merge block 609 67 1564 {Items:[{Slot:0b,id:\"minecraft:beef\",count:64}]}")
     cmd("/data merge block 608 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
+    -- Bone meal: seeds into the composters' input chests (what the farms upstream send is too little); and the melon and
+    -- pumpkin stems at full growth, so that they put out fruit at random ticks
+    for _, c in ipairs({ { 603, 67, 1569 }, { 616, 67, 1560 }, { 618, 67, 1560 }, { 620, 67, 1560 } }) do
+        cmd(("/data merge block %d %d %d {Items:[{Slot:0b,id:\"minecraft:wheat_seeds\",count:64},{Slot:1b,id:\"minecraft:wheat_seeds\",count:64},{Slot:2b,id:\"minecraft:wheat_seeds\",count:64}]}"):format(c[1], c[2], c[3]))
+    end
+    cmd("/setblock 604 63 1586 minecraft:melon_stem[age=7]")
+    cmd("/setblock 611 63 1586 minecraft:pumpkin_stem[age=7]")
     -- The golem pad: no village to make golems, so one is dropped over the pit hopper and killed by damage (a plain
     -- /kill or Health:0 gives no loot here); the hopper takes the iron
     cmd("/summon iron_golem 689.5 62.2 1536.5")
