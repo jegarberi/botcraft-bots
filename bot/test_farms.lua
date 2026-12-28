@@ -159,14 +159,17 @@ for name, fall in pairs({ gunpowder_farm = 25, iron_golem_farm = 3 }) do
         assert(b(1, 1, z) == "water" and b(0, 1, z) == "stone", name .. ": water source")
         for x = 2, 8 do assert(b(x, 1, z) == "air" and b(x, 0, z) == "stone", name .. ": lane over stone") end
     end
+    for z = 1, 7, 2 do   -- the dry rows: stone a block higher, so no water reaches them and no source forms between two
+        for x = 1, 8 do assert(b(x, 1, z) == "stone" and b(x, 2, z) == "air" and b(x, 4, z) == "air", name .. ": dry rows") end
+    end
     for z = 1, 7 do
-        assert(b(9, 0, z) == "air" and b(9, 3, z) == "air", name .. ": shaft opens from the pad")
+        assert(b(9, 0, z) == "air" and b(9, 4, z) == "air", name .. ": shaft opens from the pad")
         for y = -fall + 1, 0 do assert(b(9, y, z) == "air", name .. ": open shaft") end
         assert(b(9, -fall, z):match("^hopper"), name .. ": hoppers at the foot")
     end
     assert(b(9, -fall, 4) == "hopper[facing=down]" and b(9, -fall - 1, 4) == "chest" and b(9, -fall, 3) == "hopper[facing=south]"
         and b(9, -fall, 5) == "hopper[facing=north]", name .. ": the line runs to the middle")
-    assert(b(1, 4, 1) == "stone" and b(5, 4, 5) == "stone", name .. ": roofed, so dark")
+    assert(b(1, 5, 1) == "stone" and b(5, 5, 5) == "stone", name .. ": roofed, so dark")
 end
 do
     local b = at(PLANS.iron_golem_farm.blocks(O))

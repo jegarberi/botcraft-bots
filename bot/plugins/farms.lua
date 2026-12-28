@@ -59,20 +59,22 @@ local function harvester(b, o, cx, cz, dy)
     add(b, o, cx + 2, 3 + dy, cz, "redstone_wire[north=none,east=none,south=side,west=none]")
 end
 
--- The pad shared by the gunpowder and iron golem farms: a dark, roofed room (nothing spawns in the light) 9 blocks
--- wide with a water lane in every other row (mobs spawn on the dry rows between them, wander into a lane and
--- are carried east: the source is at x 1 and the water is down to its last level at x 8, so it does not spread
--- into the shaft, the mob just walks off the edge). The shaft (tw wide, drop deep) lies along x 9, lined with
--- stone; at its foot a line of hoppers runs to the middle one and down into a chest. A spawned mob falls drop blocks.
+-- The pad shared by the gunpowder and iron golem farms: a dark, roofed room 9 blocks wide. The floor is two levels:
+-- every other row is a water lane (the source at x 1, the water down to its last level at x 8, so it does not
+-- spread into the shaft), the rows between are one block higher, stone, where mobs spawn (water on the lanes
+-- cannot reach them, and two sources never have a dry cell between them to turn into a third). A mob wanders off
+-- the high rows into a lane, is carried east and walks off the edge into the shaft (tw wide, drop deep, lined
+-- with stone); at its foot a line of hoppers runs to the middle one and down into a chest.
 local function mobfarm(b, o, tw, drop)
     local W = 9 + tw
     local function stone(x, y, z) add(b, o, x, y, z, "stone") end
     for x = 0, W do
         for z = 0, 8 do
             if x >= 9 and x <= 8 + tw and z >= 1 and z <= 7 then add(b, o, x, 0, z, "air") else stone(x, 0, z) end
-            stone(x, 4, z)
-            for y = 1, 3 do
+            stone(x, 5, z)
+            for y = 1, 4 do
                 if x == 0 or x == W or z == 0 or z == 8 then stone(x, y, z)
+                elseif y == 1 and z % 2 == 1 and x <= 8 then stone(x, y, z)
                 elseif not (x == 1 and y == 1 and z % 2 == 0) then add(b, o, x, y, z, "air") end
             end
         end
@@ -234,7 +236,7 @@ local PLANS = {
         end,
     },
     gunpowder_farm = {
-        size = { 11, 5, 9 },
+        size = { 11, 6, 9 },
         text = "A mob farm for gunpowder (and bones, string, arrows): a dark roofed pad with water lanes; creepers, skeletons,"
             .. " zombies and spiders spawn on it, are carried to the shaft and fall 25 blocks, which kills them; what they"
             .. " drop goes through the hoppers into the chest at the foot. The shaft is dug below the floor. Keep"
@@ -246,7 +248,7 @@ local PLANS = {
         end,
     },
     iron_golem_farm = {
-        size = { 12, 5, 14 },
+        size = { 12, 6, 14 },
         text = "Iron from golems: three villagers, each in a cell with a bed and a composter (the bots lead them in and close"
             .. " the trapdoor over each cell), make golems spawn on the dry rows of the pad next to them. Water carries the"
             .. " golem to a 2-wide pit whose floor is lava on one side: it burns, and the iron it drops goes through the"
