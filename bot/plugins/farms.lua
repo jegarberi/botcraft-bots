@@ -18,6 +18,28 @@ end
 
 local function add(list, o, x, y, z, item) list[#list + 1] = { o.x + x, o.y + y, o.z + z, item } end
 
+-- chest, hopper, <block>, hopper, chest in a column, with a fuel chest and hopper at the side
+local function cooker(block, what, input)
+    return {
+        size = { 2, 5, 1 },
+        text = what .. ": " .. input .. " drops through a hopper into it, fuel in the side chest reaches it through a"
+            .. " hopper from the side, and the finished items go down a hopper into the bottom chest.",
+        blocks = function(o)
+            local b = {}
+            add(b, o, 1, 0, 0, "chest")               -- what comes out
+            add(b, o, 0, 0, 0, "cobblestone")
+            add(b, o, 1, 1, 0, "hopper[facing=down]")
+            add(b, o, 0, 1, 0, "cobblestone")
+            add(b, o, 1, 2, 0, block)
+            add(b, o, 0, 2, 0, "hopper[facing=east]") -- fuel, into the side
+            add(b, o, 1, 3, 0, "hopper[facing=down]")
+            add(b, o, 0, 3, 0, "chest")               -- fuel
+            add(b, o, 1, 4, 0, "chest")               -- what goes in
+            return b
+        end,
+    }
+end
+
 local PLANS = {
     cactus_farm = {
         size = { 5, 6, 5 },
@@ -59,22 +81,20 @@ local PLANS = {
             return b
         end,
     },
-    auto_smelter = {
-        size = { 2, 5, 1 },
-        text = "A furnace that runs by itself: what goes in the top chest drops through a hopper into the furnace, fuel in"
-            .. " the side chest reaches it through a hopper from the side, and the smelted items go down a hopper into the"
-            .. " bottom chest.",
+    auto_smelter = cooker("furnace", "A furnace that runs by itself", "what goes in the top chest"),
+    auto_smoker = cooker("smoker", "A smoker that cooks food by itself", "the raw meat and fish in the top chest"),
+    auto_blast_furnace = cooker("blast_furnace", "A blast furnace that smelts ores and metal gear by itself", "the ore in the top chest"),
+    bonemeal_composter = {
+        size = { 1, 5, 1 },
+        text = "Bone meal by itself: seeds, crops and saplings from the top chest drop through a hopper into a composter,"
+            .. " and when it is full the hopper under it takes the bone meal out into the bottom chest.",
         blocks = function(o)
             local b = {}
-            add(b, o, 1, 0, 0, "chest")               -- what comes out
-            add(b, o, 0, 0, 0, "cobblestone")
-            add(b, o, 1, 1, 0, "hopper[facing=down]")
-            add(b, o, 0, 1, 0, "cobblestone")
-            add(b, o, 1, 2, 0, "furnace")
-            add(b, o, 0, 2, 0, "hopper[facing=east]") -- fuel, into the side of the furnace
-            add(b, o, 1, 3, 0, "hopper[facing=down]")
-            add(b, o, 0, 3, 0, "chest")               -- fuel
-            add(b, o, 1, 4, 0, "chest")               -- what goes in
+            add(b, o, 0, 0, 0, "chest")               -- the bone meal
+            add(b, o, 0, 1, 0, "hopper[facing=down]")
+            add(b, o, 0, 2, 0, "composter")
+            add(b, o, 0, 3, 0, "hopper[facing=down]")
+            add(b, o, 0, 4, 0, "chest")               -- what goes in
             return b
         end,
     },
@@ -171,7 +191,7 @@ end
 
 bot.tool{
     name = "farms",
-    description = "Automatic farms, block by block: cactus_farm (cactus broken off by a fence as it grows, washed by water into a hopper and a chest; no redstone), egg_collector (a one-block fence pen over a hopper and a chest: the eggs the chickens lay are collected; chickens are led in through its gate) and auto_smelter (chest, hopper, furnace, hopper, chest, with a fuel chest and hopper at the side). With no argument: each plan, its size and materials. build=<plan> with x y z (its lowest corner, at floor level): the team builds it there; build=<plan> with bot=<name>: that bot builds it alone at a free spot near itself. built=true: the farms put up so far. The farmers build the cactus farm and egg collector on their own and lead chickens into it, the blacksmiths the smelter.",
+    description = "Automatic farms, block by block: cactus_farm (cactus broken off by a fence as it grows, washed by water into a hopper and a chest; no redstone), egg_collector (a one-block fence pen over a hopper and a chest: the eggs the chickens lay are collected; chickens are led in through its gate) auto_smelter, auto_smoker and auto_blast_furnace (chest, hopper, furnace, smoker or blast furnace, hopper, chest, with a fuel chest and hopper at the side) and bonemeal_composter (chest, hopper, composter, hopper, chest: seeds in, bone meal out). With no argument: each plan, its size and materials. build=<plan> with x y z (its lowest corner, at floor level): the team builds it there; build=<plan> with bot=<name>: that bot builds it alone at a free spot near itself. built=true: the farms put up so far. The farmers build the cactus farm and egg collector on their own and lead chickens into it, the blacksmiths the smelter.",
     params = { build = "string", bot = "string", x = "number", y = "number", z = "number", built = "boolean" },
     run = function(args)
         if args.built then return built end

@@ -628,6 +628,9 @@ table.insert(ROLES.farmers.actions, { name = "fill egg collector", run = functio
     return err and tostring(err) or (closed and "led chickens into the egg collector" or "chickens led; could not close the gate")
 end })
 table.insert(ROLES.blacksmiths.actions, { name = "build auto smelter", run = function(ctx) return build_farm(ctx, "auto_smelter") end })
+table.insert(ROLES.blacksmiths.actions, { name = "build auto blast furnace", run = function(ctx) return build_farm(ctx, "auto_blast_furnace") end })
+table.insert(ROLES.farmers.actions, { name = "build bone meal composter", run = function(ctx) return build_farm(ctx, "bonemeal_composter") end })
+table.insert(ROLES.farmers.actions, { name = "build auto smoker", run = function(ctx) return build_farm(ctx, "auto_smoker") end })
 
 local ORDER = { "bakers", "farmers", "butchers", "miners", "builders", "soldiers", "blacksmiths", "explorers", "fishers", "lumberjacks", "carpenters" }
 

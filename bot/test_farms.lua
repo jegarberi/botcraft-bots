@@ -64,23 +64,30 @@ do
     end
 end
 
--- Smelter: every hopper points into the furnace or a chest
-do
-    local b = at(PLANS.auto_smelter.blocks(O))
+-- Smelter, smoker, blast furnace: every hopper points into the cooker or a chest
+for name, cooker in pairs({ auto_smelter = "furnace", auto_smoker = "smoker", auto_blast_furnace = "blast_furnace" }) do
+    local b = at(PLANS[name].blocks(O))
     local ways = { down = { 0, -1, 0 }, east = { 1, 0, 0 }, west = { -1, 0, 0 }, north = { 0, 0, -1 }, south = { 0, 0, 1 } }
     local hoppers = 0
-    for _, e in ipairs(PLANS.auto_smelter.blocks(O)) do
+    for _, e in ipairs(PLANS[name].blocks(O)) do
         local facing = e[4]:match("^hopper%[facing=(%a+)%]")
         if facing then
             hoppers = hoppers + 1
             local w = ways[facing]
             local into = b(e[1] + w[1], e[2] + w[2], e[3] + w[3])
-            assert(into == "furnace" or into == "chest", "hopper at " .. e[1] .. " " .. e[2] .. " points into " .. tostring(into))
+            assert(into == cooker or into == "chest", name .. ": hopper at " .. e[1] .. " " .. e[2] .. " points into " .. tostring(into))
         end
     end
-    assert(hoppers == 3)
+    assert(hoppers == 3 and b(1, 2, 0) == cooker, name)
     assert(b(1, 3, 0) == "hopper[facing=down]" and b(1, 4, 0) == "chest", "input chest over the top hopper")
     assert(b(0, 3, 0) == "chest" and b(0, 2, 0) == "hopper[facing=east]", "fuel chest over the side hopper")
 end
 
-print("farms: ok (" .. #PLANS.cactus_farm.blocks(O) .. ", " .. #PLANS.egg_collector.blocks(O) .. ", " .. #PLANS.auto_smelter.blocks(O) .. " blocks)")
+-- Composter: chest, hopper, composter, hopper, chest, top to bottom
+do
+    local b = at(PLANS.bonemeal_composter.blocks(O))
+    assert(b(0, 4, 0) == "chest" and b(0, 3, 0) == "hopper[facing=down]" and b(0, 2, 0) == "composter"
+        and b(0, 1, 0) == "hopper[facing=down]" and b(0, 0, 0) == "chest")
+end
+
+print("farms: ok (" .. #PLANS.cactus_farm.blocks(O) .. ", " .. #PLANS.egg_collector.blocks(O) .. ", " .. #PLANS.auto_smelter.blocks(O) .. ", " .. #PLANS.bonemeal_composter.blocks(O) .. " blocks)")
