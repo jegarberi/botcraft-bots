@@ -565,6 +565,21 @@ bot.every(300, function()
     cmd("/data merge block 603 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
     cmd("/data merge block 609 67 1564 {Items:[{Slot:0b,id:\"minecraft:beef\",count:64}]}")
     cmd("/data merge block 608 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
+    -- The same for every copy that was built (offsets from the plan's origin, as measured on the first of each)
+    local function stock(x, y, z, item)
+        cmd(("/data merge block %d %d %d {Items:[{Slot:0b,id:\"minecraft:%s\",count:64},{Slot:1b,id:\"minecraft:%s\",count:64}]}"):format(x, y, z, item, item))
+    end
+    local COOK = { auto_smelter = "cactus", auto_smoker = "beef", auto_blast_furnace = "raw_iron" }
+    for _, s in ipairs(built) do
+        if COOK[s.plan] then
+            stock(s.x + 1, s.y + 4, s.z, COOK[s.plan]); stock(s.x, s.y + 3, s.z, "coal")
+        elseif s.plan == "bonemeal_composter" then stock(s.x, s.y + 4, s.z, "wheat_seeds")
+        elseif s.plan == "bonemeal_chain" then for dx = 0, 4, 2 do stock(s.x + dx, s.y + 4, s.z, "wheat_seeds") end
+        elseif s.plan == "iron_golem_farm" then
+            cmd(("/summon iron_golem %.1f %.1f %.1f"):format(s.x + 9.5, s.y - 1.8, s.z + 4.5))
+            cmd(("/execute as @e[type=minecraft:iron_golem,x=%.1f,y=%d,z=%.1f,distance=..2] run damage @s 1000"):format(s.x + 9.5, s.y - 2, s.z + 4.5))
+        end
+    end
     -- Bone meal: seeds into the composters' input chests (what the farms upstream send is too little); and the melon and
     -- pumpkin stems at full growth, so that they put out fruit at random ticks
     for _, c in ipairs({ { 603, 67, 1569 }, { 616, 67, 1560 }, { 618, 67, 1560 }, { 620, 67, 1560 } }) do
