@@ -131,13 +131,17 @@ local function fruitfarm(seed)
     return {
         size = { 6, 3, 4 },
         text = "A " .. seed:gsub("_seeds", "") .. " cut by itself: the stem grows the fruit east of it, an observer sees the stem change and"
-            .. " sets off a piston that pushes the fruit off (what it drops lies on the ground there, the bots pick it up). Water"
-            .. " beside the farmland keeps it wet. Redstone: built in creative.",
+            .. " sets off a piston that pushes the fruit off. What it drops rests on the farmland, which is lower than a full"
+            .. " block, so the hoppers under the farmland take it into a chest. Water beside the farmland keeps it wet."
+            .. " Redstone: built in creative.",
         blocks = function(o)
             local b = {}
             add(b, o, 1, -1, 1, "farmland[moisture=7]")
             add(b, o, 2, -1, 1, "farmland[moisture=7]")
             add(b, o, 0, -1, 1, "water")
+            add(b, o, 1, -2, 1, "hopper[facing=east]")             -- under the stem's farmland and the fruit's:
+            add(b, o, 2, -2, 1, "hopper[facing=down]")             -- a hopper's reach (2 blocks up) takes in what rests on farmland
+            add(b, o, 2, -3, 1, "chest")
             add(b, o, 1, 0, 1, seed)
             add(b, o, 2, 0, 1, "air")
             add(b, o, 1, 0, 0, "stone")                            -- the stem's north and west sides

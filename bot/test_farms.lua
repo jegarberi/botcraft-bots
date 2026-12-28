@@ -144,6 +144,7 @@ for _, name in ipairs({ "melon_farm", "pumpkin_farm" }) do
     local b = at(list)
     assert(b(1, 0, 1):match("_seeds$") and b(1, -1, 1):match("^farmland") and b(0, -1, 1) == "water", name)
     assert(b(1, 0, 2) == "observer[facing=north]" and b(3, 0, 1) == "piston[facing=west]" and b(2, 0, 1) == "air", name)
+    assert(b(1, -2, 1) == "hopper[facing=east]" and b(2, -2, 1) == "hopper[facing=down]" and b(2, -3, 1) == "chest", name .. ": hoppers under the farmland")
     for _, w in ipairs({ { 1, 0, 0 }, { 0, 0, 1 }, { 2, 0, 0 }, { 2, 0, 2 } }) do assert(b(w[1], w[2], w[3]) == "stone", name .. ": the fruit has one way to grow") end
     local wire = {}
     for _, e in ipairs(list) do if e[4]:match("^redstone_wire") then wire[#wire + 1] = e end end
