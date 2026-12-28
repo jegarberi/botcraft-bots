@@ -40,6 +40,24 @@ local function cooker(block, what, input)
     }
 end
 
+-- The harvester shared by the bamboo and kelp farms, for a crop column at (cx, y, cz): an observer south of it at y 3
+-- watches the cell the crop grows into, its back powers a dust line (all at y 3, away from any water) that ends on a
+-- stone block above y 2, and the piston beside that block pushes the crop at y 2 off (bamboo and kelp break when
+-- pushed), so everything from y 2 up is harvested and the two lowest stay to regrow. The observer never watches
+-- the cell the piston works in, or the piston's own head would set it off again and again.
+-- Needs redstone dust, so it goes up in creative (by command).
+local function harvester(b, o, cx, cz)
+    local function stone(x, y, z) add(b, o, x, y, z, "stone") end
+    for _, d in ipairs({ { 0, 2 }, { 1, 2 }, { 2, 2 }, { 2, 1 }, { 2, 0 } }) do stone(cx + d[1], 2, cz + d[2]) end
+    add(b, o, cx + 1, 2, cz, "piston[facing=west]")
+    add(b, o, cx, 3, cz + 1, "observer[facing=north]")
+    add(b, o, cx, 3, cz + 2, "redstone_wire[north=side,east=side,south=none,west=none]")
+    add(b, o, cx + 1, 3, cz + 2, "redstone_wire[north=none,east=side,south=none,west=side]")
+    add(b, o, cx + 2, 3, cz + 2, "redstone_wire[north=side,east=none,south=none,west=side]")
+    add(b, o, cx + 2, 3, cz + 1, "redstone_wire[north=side,east=none,south=side,west=none]")
+    add(b, o, cx + 2, 3, cz, "redstone_wire[north=none,east=none,south=side,west=none]")
+end
+
 local PLANS = {
     cactus_farm = {
         size = { 5, 6, 5 },
@@ -95,6 +113,46 @@ local PLANS = {
             add(b, o, 0, 2, 0, "composter")
             add(b, o, 0, 3, 0, "hopper[facing=down]")
             add(b, o, 0, 4, 0, "chest")               -- what goes in
+            return b
+        end,
+    },
+    bamboo_farm = {
+        size = { 4, 5, 3 },
+        text = "Bamboo cut by itself: when the bamboo grows into the fourth block an observer sets a piston off that pushes"
+            .. " it off at the third, so it never grows past that and the two lowest blocks keep growing. What it cuts"
+            .. " drops at the foot of the stalk (the bots pick it up). Redstone: built in creative.",
+        blocks = function(o)
+            local b = {}
+            add(b, o, 1, -1, 0, "dirt")
+            add(b, o, 1, 0, 0, "bamboo")
+            for y = 1, 4 do add(b, o, 1, y, 0, "air") end
+            harvester(b, o, 1, 0)
+            return b
+        end,
+    },
+    kelp_farm = {
+        size = { 6, 8, 4 },
+        text = "Kelp cut by itself: the kelp grows in a column of water; when it reaches the fourth block an observer sets"
+            .. " a piston off that pushes it off at the third. The cut kelp floats up, the surface water carries it west"
+            .. " to a hopper and into a chest. Redstone: built in creative.",
+        blocks = function(o)
+            local b = {}
+            local cx, cz = 3, 1
+            add(b, o, cx, -1, cz, "sand")
+            add(b, o, cx, 0, cz, "kelp")
+            for y = 1, 6 do add(b, o, cx, y, cz, "water") end
+            for y = 0, 6 do   -- the walls round the column (the observer and the piston stand in them)
+                add(b, o, cx, y, cz - 1, "stone")
+                if y ~= 3 then add(b, o, cx, y, cz + 1, "stone") end
+                if y ~= 2 then add(b, o, cx + 1, y, cz, "stone") end
+                if y <= 5 then add(b, o, cx - 1, y, cz, "stone") end
+            end
+            -- the surface lane west: water spreads from the top block, the hopper under its end takes what floats there
+            for _, z in ipairs({ cz - 1, cz + 1 }) do add(b, o, cx - 1, 6, z, "stone"); add(b, o, cx - 2, 6, z, "stone") end
+            add(b, o, cx - 3, 6, cz, "stone")
+            add(b, o, cx - 2, 5, cz, "hopper[facing=down]")
+            add(b, o, cx - 2, 4, cz, "chest")
+            harvester(b, o, cx, cz)
             return b
         end,
     },
@@ -191,7 +249,7 @@ end
 
 bot.tool{
     name = "farms",
-    description = "Automatic farms, block by block: cactus_farm (cactus broken off by a fence as it grows, washed by water into a hopper and a chest; no redstone), egg_collector (a one-block fence pen over a hopper and a chest: the eggs the chickens lay are collected; chickens are led in through its gate) auto_smelter, auto_smoker and auto_blast_furnace (chest, hopper, furnace, smoker or blast furnace, hopper, chest, with a fuel chest and hopper at the side) and bonemeal_composter (chest, hopper, composter, hopper, chest: seeds in, bone meal out). With no argument: each plan, its size and materials. build=<plan> with x y z (its lowest corner, at floor level): the team builds it there; build=<plan> with bot=<name>: that bot builds it alone at a free spot near itself. built=true: the farms put up so far. The farmers build the cactus farm and egg collector on their own and lead chickens into it, the blacksmiths the smelter.",
+    description = "Automatic farms, block by block: cactus_farm (cactus broken off by a fence as it grows, washed by water into a hopper and a chest; no redstone), egg_collector (a one-block fence pen over a hopper and a chest: the eggs the chickens lay are collected; chickens are led in through its gate) auto_smelter, auto_smoker and auto_blast_furnace (chest, hopper, furnace, smoker or blast furnace, hopper, chest, with a fuel chest and hopper at the side) bonemeal_composter (chest, hopper, composter, hopper, chest: seeds in, bone meal out), bamboo_farm and kelp_farm (observer, redstone dust and piston cut the crop as it grows; the kelp floats to a hopper and a chest; redstone, so built in creative). With no argument: each plan, its size and materials. build=<plan> with x y z (its lowest corner, at floor level): the team builds it there; build=<plan> with bot=<name>: that bot builds it alone at a free spot near itself. built=true: the farms put up so far. The farmers build the cactus farm and egg collector on their own and lead chickens into it, the blacksmiths the smelter.",
     params = { build = "string", bot = "string", x = "number", y = "number", z = "number", built = "boolean" },
     run = function(args)
         if args.built then return built end

@@ -90,4 +90,35 @@ do
         and b(0, 1, 0) == "hopper[facing=down]" and b(0, 0, 0) == "chest")
 end
 
+-- Bamboo and kelp: the observer watches the cell above the one the piston pushes, its back is the dust line, the
+-- dust is one chain of neighbours on stone that ends on the block beside the piston
+for name, crop in pairs({ bamboo_farm = "bamboo", kelp_farm = "kelp" }) do
+    local list = PLANS[name].blocks(O)
+    local b = at(list)
+    local cx, cz = name == "bamboo_farm" and 1 or 3, name == "bamboo_farm" and 0 or 1
+    assert(b(cx, 0, cz) == crop, name)
+    assert(b(cx, 3, cz + 1) == "observer[facing=north]", "observer faces the crop cell at y 3 (" .. name .. ")")
+    assert(b(cx + 1, 2, cz) == "piston[facing=west]", "piston pushes the crop cell at y 2 (" .. name .. ")")
+    local wire = {}
+    for _, e in ipairs(list) do
+        if e[4]:match("^redstone_wire") then
+            wire[#wire + 1] = { e[1] - O.x, e[2] - O.y, e[3] - O.z }
+            assert(b(e[1] - O.x, e[2] - O.y - 1, e[3] - O.z) == "stone", name .. ": dust on stone")
+        end
+    end
+    assert(#wire == 5 and wire[1][1] == cx and wire[1][3] == cz + 2, "the first dust is behind the observer (" .. name .. ")")
+    for i = 2, #wire do
+        assert(math.abs(wire[i][1] - wire[i - 1][1]) + math.abs(wire[i][3] - wire[i - 1][3]) == 1 and wire[i][2] == 3, "dust chain")
+    end
+    local last = wire[#wire]
+    assert(last[1] == cx + 2 and last[3] == cz and b(last[1], 2, last[3]) == "stone", "the last dust powers the block beside the piston")
+    assert(not b(cx, 2, cz):match("piston"))
+end
+do
+    local b = at(PLANS.kelp_farm.blocks(O))
+    for y = 1, 6 do assert(b(3, y, 1) == "water") end
+    assert(b(1, 5, 1) == "hopper[facing=down]" and b(1, 4, 1) == "chest" and b(1, 6, 1) == nil, "the lane ends over the hopper")
+    for _, w in ipairs({ { 2, 6, 0 }, { 2, 6, 2 }, { 1, 6, 0 }, { 1, 6, 2 }, { 0, 6, 1 } }) do assert(b(w[1], w[2], w[3]) == "stone", "lane wall") end
+end
+
 print("farms: ok (" .. #PLANS.cactus_farm.blocks(O) .. ", " .. #PLANS.egg_collector.blocks(O) .. ", " .. #PLANS.auto_smelter.blocks(O) .. ", " .. #PLANS.bonemeal_composter.blocks(O) .. " blocks)")
