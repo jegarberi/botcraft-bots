@@ -562,14 +562,14 @@ bot.every(300, function()
 end)
 
 -- Scaling up: farms_more { copies = 9 } queues that many more of every plan. Each idle builder takes the next job and
--- builds it on the next dry cell of a 24-block grid (x 520..880, z 1380..1740), clear of everything built so far.
+-- builds it on the next dry cell of a 24-block grid (x 520..1000, z 1380..1860), clear of everything built so far.
 local BUILDERS = { "Bot", "Bot1", "Bot2", "Bot3", "Bot4", "Bot12" }   -- not the road crew, not Parker or Hauler
 local queue, scale_log = {}, {}
 
 local function next_site(who, size)
     local function block(x, y, z) local b = call("get_block", { bot = who, x = x, y = y, z = z }); return b and tostring(b.block) or "" end
-    for gx = 520, 880, 24 do
-        for gz = 1380, 1740, 24 do
+    for gx = 520, 1000, 24 do
+        for gz = 1380, 1860, 24 do
             local taken = false
             for _, b in ipairs(built) do if math.abs(b.x - gx) < 24 and math.abs(b.z - gz) < 24 then taken = true end end
             if not taken then
@@ -597,7 +597,8 @@ bot.every(30, function()
     if #queue == 0 then return end
     for _, who in ipairs(BUILDERS) do
         local st = call("status", { bot = who })
-        if #queue > 0 and st and st.state == "idle" and not st.building then
+        -- done, or only a few spots left that it has been unable to place for a while (it gives those up)
+        if #queue > 0 and st and st.state == "idle" and (not st.building or ((st.build_left or 99) <= 40 and (st.build_idle or 0) >= 20)) then
             local plan = table.remove(queue, 1)
             local o = next_site(who, PLANS[plan].size)
             if not o then scale_log[#scale_log + 1] = plan .. ": no free cell left"; return end
