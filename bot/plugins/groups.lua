@@ -168,7 +168,8 @@ bot.tool{
         end
         -- Who goes where: the berry picker is a farmer, then in name order, two to a trade (a fisher only past 15 bots), the rest builders
         local names = {}
-        for _, b in ipairs(call("bots", {}) or {}) do names[#names + 1] = b.name end
+        -- Bot15 is parked 40 blocks from the gunpowder pad (its chunks need a player near): in no group, no team
+        for _, b in ipairs(call("bots", {}) or {}) do if b.name ~= "Bot15" then names[#names + 1] = b.name end end
         local taken = {}
         local g = empty()
         local picker = call("berries", {})

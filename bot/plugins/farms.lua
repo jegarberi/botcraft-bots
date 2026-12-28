@@ -453,3 +453,84 @@ bot.tool{
         return out
     end,
 }
+
+-- Feeding: what one farm makes is what another one eats. Every two minutes the feeder (Hauler) carries one load along
+-- one route (chest to chest, move_items): cactus to the smelter (green dye), kelp to the smoker (dried kelp), bamboo
+-- as fuel for both, cane, melon and pumpkin to the composters (bone meal). The coordinates are the chests of the
+-- farms as built (see farms {built = true}); a farm built elsewhere needs its route changed.
+local ROUTES = {
+    { "cactus to the smelter", { 606, 61, 1559 }, { 604, 67, 1564 }, "cactus" },
+    { "kelp to the smoker", { 609, 67, 1579 }, { 609, 67, 1564 }, "kelp" },
+    { "bamboo fuel to the smelter", { 606, 61, 1577 }, { 603, 66, 1564 }, "bamboo" },
+    { "bamboo fuel to the smoker", { 606, 61, 1577 }, { 608, 66, 1564 }, "bamboo" },
+    { "sugar cane to the composter", { 606, 61, 1583 }, { 603, 67, 1569 }, "sugar_cane" },
+    { "melon to the composter chain", { 605, 60, 1586 }, { 616, 67, 1560 }, "melon_slice" },
+    { "pumpkin to the composter chain", { 612, 60, 1586 }, { 618, 67, 1560 }, "pumpkin" },
+}
+local TP_BOT = "Bot13"          -- an operator bot sends the /tp (the feeder is not one)
+local FEEDERS = { "Hauler" }   -- a bot of its own with an empty pack (connect name=Hauler), not the road crew
+local feeding, next_route, feed_log = true, 1, {}
+
+local function feed_route(who, r)
+    -- The pathfinder gets stuck among the farms' leaves and hoppers: the bot is teleported beside each chest
+    -- beside the chest, on the first cell with air for the bot's two blocks (a hopper or leaves above one is no place)
+    local function tp(at)
+        local x, y, z = at[1], at[2], at[3]
+        local function air(px, py, pz) local b = call("get_block", { bot = who, x = px, y = py, z = pz }); return b and b.block == "minecraft:air" end
+        for _, d in ipairs({ { 0, 2 }, { 0, -2 }, { 2, 0 }, { -2, 0 }, { 0, 0 } }) do
+            if air(x + d[1], y + 1, z + d[2]) and air(x + d[1], y + 2, z + d[2]) then
+                call("chat", { bot = TP_BOT, message = ("/tp %s %.1f %d %.1f"):format(who, x + d[1] + 0.5, y + 1, z + d[2] + 0.5) })
+                -- the teleport takes a moment to reach the bot: wait until it is there
+                for _ = 1, 300 do
+                    local st = call("status", { bot = who })
+                    local q = st and st.position
+                    if q and math.abs(q.x - x - d[1] - 0.5) < 3 and math.abs(q.z - z - d[2] - 0.5) < 3 and math.abs(q.y - y) < 5 then return end
+                end
+                return
+            end
+        end
+    end
+    local function go(phase) return call("move_items", { bot = who, fx = r[2][1], fy = r[2][2], fz = r[2][3], tx = r[3][1], ty = r[3][2], tz = r[3][3], item = r[4], count = 64, phase = phase }) end
+    tp(r[2])
+    local res, err = go("take")
+    if not err and res and res.moved > 0 then
+        for _ = 1, 3 do      -- opening a chest times out now and then: the load is still in the pack, try again
+            tp(r[3])
+            res, err = go("put")
+            if err or not tostring(res and res.note):find("target") then break end
+        end
+    end
+    local line = who .. ": " .. r[1] .. ": " .. (err and ("failed: " .. err) or (tostring(res and res.moved or 0) .. " moved, " .. tostring(res and res.note)))
+    feed_log[#feed_log + 1] = line
+    if #feed_log > 10 then table.remove(feed_log, 1) end
+    return line
+end
+
+bot.every(120, function()
+    if not feeding then return end
+    local who = FEEDERS[next_route % #FEEDERS + 1]
+    for _, b in ipairs(call("bots", {}) or {}) do
+        if b.name == who and b.state ~= "idle" then return end   -- busy: the same route next time
+    end
+    local r = ROUTES[next_route]
+    next_route = next_route % #ROUTES + 1
+    pcall(feed_route, who, r)
+end)
+
+bot.tool{
+    name = "feed_farms",
+    description = "Feed the farms with each other's harvest: every two minutes the Hauler bot carries one load along one route, cactus to the smelter, kelp to the smoker, bamboo as fuel, cane, melon and pumpkin to the composters. now=true: run every route once with `bot`. stop=true / start=true: switch it off / on. With no argument: the routes and the last loads.",
+    params = { now = "boolean", bot = "string", stop = "boolean", start = "boolean" },
+    run = function(args)
+        if args.stop then feeding = false end
+        if args.start then feeding = true end
+        if args.now then
+            local out = {}
+            for _, r in ipairs(ROUTES) do out[#out + 1] = feed_route(args.bot or FEEDERS[1], r) end
+            return out
+        end
+        local routes = {}
+        for _, r in ipairs(ROUTES) do routes[#routes + 1] = r[1] end
+        return { on = feeding, feeders = FEEDERS, routes = routes, last = feed_log }
+    end,
+}

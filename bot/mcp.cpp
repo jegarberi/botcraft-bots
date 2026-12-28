@@ -3447,6 +3447,88 @@ static bool MoveStack(BehaviourClient& c, const short container_id, const short 
     return to >= 0 && SwapItemsInContainer(c, container_id, from, to) == Status::Success;
 }
 
+static Status ReachBlock(BehaviourClient& c, const Position& p);
+
+// Already within the hand's reach (the feeder was teleported beside the chest): no walk, which can fail for a bot that is already there
+static Status Near(BehaviourClient& c, const Position& p)
+{
+    const Vector3<double> eyes = c.GetLocalPlayer()->GetPosition() + Vector3<double>(0.0, 1.6, 0.0);
+    return eyes.SqrDist(Vector3<double>(p.x + 0.5, p.y + 0.5, p.z + 0.5)) <= 4.0 * 4.0 ? Status::Success : ReachBlock(c, p);
+}
+
+/// @brief Carry an item from one chest to another: take whole stacks of it out of the first (up to count items),
+/// walk to the second and put them in. What the second has no room for stays in the bot's inventory
+static Status MoveItemsTask(BehaviourClient& c, const Position& from, const Position& to, const std::string& item, const int count, const bool take_only, std::atomic<int>& moved, std::string& error)
+{
+    // Already carrying some (a first try that couldn't reach the target): only the second half
+    int taken = CountItem(c, item);
+    short container_id = -1;
+    std::shared_ptr<Window> window;
+    if (taken == 0 && (Near(c, from) == Status::Failure || OpenContainer(c, from) == Status::Failure))
+    {
+        error = "cannot open the source chest";
+        return Status::Failure;
+    }
+    if (taken == 0)
+    {
+        container_id = c.GetInventoryManager()->GetFirstOpenedWindowId();
+        window = c.GetInventoryManager()->GetWindow(container_id);
+    }
+    for (const auto& [index, slot] : window ? window->GetSlots() : decltype(window->GetSlots())())
+    {
+        if (taken >= count || index >= window->GetFirstPlayerInventorySlot() || slot.IsEmptySlot() ||
+            AssetsManager::getInstance().GetItem(slot.GetItemId())->GetName() != item)
+        {
+            continue;
+        }
+        const short first = window->GetFirstPlayerInventorySlot();
+        const int n = slot.GetItemCount();
+        if (!MoveStack(c, container_id, index, EmptySlot(window, first, first + 36)))
+        {
+            break;
+        }
+        taken += n;
+    }
+    if (container_id >= 0)
+    {
+        CloseChest(c, container_id, from);
+    }
+    if (taken == 0)
+    {
+        error = "nothing of it in the source chest, or no room in the bot's pack";
+        return Status::Success;
+    }
+    if (take_only)
+    {
+        moved += taken;
+        return Status::Success;
+    }
+    if (Near(c, to) == Status::Failure || OpenContainer(c, to) == Status::Failure)
+    {
+        error = "cannot open the target chest";
+        return Status::Failure;
+    }
+    container_id = c.GetInventoryManager()->GetFirstOpenedWindowId();
+    window = c.GetInventoryManager()->GetWindow(container_id);
+    for (const auto& [index, slot] : window->GetSlots())
+    {
+        if (index < window->GetFirstPlayerInventorySlot() || slot.IsEmptySlot() ||
+            AssetsManager::getInstance().GetItem(slot.GetItemId())->GetName() != item)
+        {
+            continue;
+        }
+        const int n = slot.GetItemCount();
+        if (!MoveStack(c, container_id, index, EmptySlot(window, 0, window->GetFirstPlayerInventorySlot())))
+        {
+            error = "the target chest is full";
+            break;
+        }
+        moved += n;
+    }
+    CloseChest(c, container_id, to);
+    return Status::Success;
+}
+
 /// @brief Put the inventory in chests, one chest per item type, creating the missing chests.
 /// @param everything false: keep the hotbar (tools, food, seeds) and the chest items. true: empty the whole inventory
 static Status StoreTask(BehaviourClient& c, const bool everything, std::atomic<int>& stored, std::string& error)
@@ -8965,6 +9047,7 @@ static const char* tools_json = R"JSON([
 {"name":"recall","description":"Places the bot remembers having seen (kept in its own SQLite database across restarts): ores, logs, crafting tables, furnaces, chests, barrels, beds, crops, berry bushes and animals (mob:cow), with what the other bots reported (ores, logs, crops, berry bushes, animals). kind is the end of a block id: iron_ore (also finds deepslate_iron_ore), _log, bed, crafting_table, chest... Nearest first. status lists how many of each kind are remembered.","inputSchema":{"type":"object","properties":{"kind":{"type":"string"},"max":{"type":"number","default":5}},"required":["kind"]}},
 {"name":"schematic","description":"Materials and building plan of a structure from createmod.com. url: the link of a schematic page (https://createmod.com/schematics/<name>): returns its title, size, required mods and material list, and which materials this game does not have (blocks of other mods). The site gives the block-by-block file to players only, so the user downloads the .nbt from that page into bot/schematics/; then file=<name>.nbt returns the materials and the number of parts, and with x y z (the corner with the lowest coordinates) the team builds part `part` (default 1, 4000 blocks each, bottom up) there, gathering and crafting what it needs; blocks of other mods are left out.","inputSchema":{"type":"object","properties":{"url":{"type":"string"},"file":{"type":"string"},"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"},"part":{"type":"number"}}}},
 {"name":"give","description":"The bot walks up to another player (a bot) and drops items at its feet, which it picks up. to: the player's name; item: an item id, food (anything edible) or wood (logs and planks), default food; count (default 16); x y z: where the player is, if out of sight.","inputSchema":{"type":"object","properties":{"to":{"type":"string"},"item":{"type":"string"},"count":{"type":"number"},"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"}},"required":["to"]}},
+{"name":"move_items","description":"Carry an item from one chest to another: the bot walks to the chest at fx fy fz, takes whole stacks of the item out (up to count items), walks to the chest at tx ty tz and puts them in. Returns how many it put in. For feeding the farms.","inputSchema":{"type":"object","properties":{"fx":{"type":"number"},"fy":{"type":"number"},"fz":{"type":"number"},"tx":{"type":"number"},"ty":{"type":"number"},"tz":{"type":"number"},"item":{"type":"string"},"count":{"type":"number","default":64},"phase":{"type":"string","description":"take: only take it out of the first chest, the bot carries it; otherwise a bot already carrying the item only puts it in the second"}},"required":["fx","fy","fz","tx","ty","tz","item"]}},
 {"name":"drop","description":"Throw every item on the ground except armor and tools (weapons, shears, rods...), toward the player `to` if in sight, then stand still for 10 seconds before going back to its work. Returns how many stacks were dropped.","inputSchema":{"type":"object","properties":{"to":{"type":"string"}}}},
 {"name":"reconnect_all","description":"Every bot stores everything and disconnects, then the same bots join again 10 seconds apart, each from the binary on disk (a new build without stopping the program). With address (host:port) they join that server instead, and so does every bot connected after. Returns at once; it runs in the background.","inputSchema":{"type":"object","properties":{"address":{"type":"string"}}}},
 {"name":"disconnect_all","description":"Every bot stores everything in the chests and disconnects, all at once. The program keeps running: connect brings bots back. None rejoins by itself.","inputSchema":{"type":"object","properties":{}}},
@@ -11816,6 +11899,20 @@ static Value CallTool(const std::string& name, const Value& a)
         o["given"] = given->load();
         o["to"] = to;
         o["item"] = item;
+        return o;
+    }
+    if (name == "move_items")
+    {
+        const Position from(static_cast<int>(Num(a, "fx")), static_cast<int>(Num(a, "fy")), static_cast<int>(Num(a, "fz")));
+        const Position to(static_cast<int>(Num(a, "tx")), static_cast<int>(Num(a, "ty")), static_cast<int>(Num(a, "tz")));
+        const std::string item = Id(Str(a, "item"));
+        const int count = std::clamp(static_cast<int>(Num(a, "count", 64)), 1, 2304);
+        const auto moved = std::make_shared<std::atomic<int>>(0);
+        const auto error = std::make_shared<std::string>();
+        Run(bot, 120, name, [=](McpBot& c) { return MoveItemsTask(c, from, to, item, count, a.contains("phase") && a["phase"].is_string() && a["phase"].get_string() == "take", *moved, *error); });
+        Value o;
+        o["moved"] = moved->load();
+        o["note"] = error->empty() ? "done" : *error;
         return o;
     }
     if (name == "drop")

@@ -1,6 +1,6 @@
 -- Offline check of plugins/farms.lua: the farms' mechanics hold in the plans (lua5.4 test_farms.lua)
 local tools = {}
-bot = { call = function() return {} end, tool = function(t) tools[t.name] = t end }
+bot = { call = function() return {} end, tool = function(t) tools[t.name] = t end, every = function() end }
 NN = { serialize = function() return "{}" end }
 dofile((arg[0]:match("^(.*)/") or ".") .. "/plugins/farms.lua")
 local farms = tools.farms
