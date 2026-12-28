@@ -146,6 +146,7 @@ local function fruitfarm(seed)
             add(b, o, 2, 0, 1, "air")
             add(b, o, 1, 0, 0, "stone")                            -- the stem's north and west sides
             add(b, o, 0, 0, 1, "stone")
+            add(b, o, 0, 1, 1, "torch")                            -- light for the stem at night (it needs light 9 to grow)
             add(b, o, 2, 0, 0, "stone")                            -- the fruit's north side
             add(b, o, 2, 0, 2, "stone")                            -- and south side
             add(b, o, 3, 0, 1, "piston[facing=west]")
