@@ -548,3 +548,15 @@ bot.every(300, function()
         end
     end
 end)
+
+-- More tending, every 5 minutes (creative server, operator commands through TP_BOT): a missing golem-farm villager is
+-- summoned again in its cell, and the blast furnace's input chest gets raw iron and its fuel chest coal.
+bot.every(300, function()
+    if not feeding then return end
+    local function cmd(m) call("chat", { bot = TP_BOT, message = m }) end
+    for _, x in ipairs({ 681.5, 683.5, 685.5 }) do
+        cmd(("/execute unless entity @e[type=villager,x=%s,y=65,z=1543.5,distance=..1.5] run summon villager %s 65 1543.5 {VillagerData:{profession:\"minecraft:farmer\",level:1,type:\"minecraft:plains\"},PersistenceRequired:1b}"):format(x, x))
+    end
+    cmd("/data merge block 614 67 1564 {Items:[{Slot:0b,id:\"minecraft:raw_iron\",count:64}]}")
+    cmd("/data merge block 613 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
+end)
