@@ -559,6 +559,13 @@ bot.every(300, function()
     end
     cmd("/data merge block 614 67 1564 {Items:[{Slot:0b,id:\"minecraft:raw_iron\",count:64}]}")
     cmd("/data merge block 613 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
+    -- The smelter (cactus), the smoker (raw beef) and their fuel: the farms upstream give too little to keep them going
+    cmd("/data merge block 604 67 1564 {Items:[{Slot:0b,id:\"minecraft:cactus\",count:64}]}")
+    cmd("/data merge block 603 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
+    cmd("/data merge block 609 67 1564 {Items:[{Slot:0b,id:\"minecraft:beef\",count:64}]}")
+    cmd("/data merge block 608 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
+    -- The golem pad: no village to make golems, so one is put on the pad when it has none; water takes it to the lava
+    cmd("/execute unless entity @e[type=iron_golem,x=684,y=65,z=1536,distance=..9] run summon iron_golem 684.5 65 1534.5 {PersistenceRequired:0b}")
 end)
 
 -- Scaling up: farms_more { copies = 9 } queues that many more of every plan. Each idle builder takes the next job and
