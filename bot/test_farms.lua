@@ -96,6 +96,13 @@ for name, c in pairs({ bamboo_farm = { "bamboo", 1, 0, 0 }, kelp_farm = { "kelp"
     local crop, cx, cz, dy = c[1], c[2], c[3], c[4]
     local list = PLANS[name].blocks(O)
     local b = at(list)
+    if name ~= "kelp_farm" then   -- the catch pit shifts these two in (bamboo's crop is on its edge: two)
+        local raw, sz = b, name == "bamboo_farm" and 2 or 1
+        b = function(x, y, z) return raw(x + 1, y, z + sz) end
+        local w0 = list
+        list = {}
+        for _, e in ipairs(w0) do list[#list + 1] = { e[1] - 1, e[2], e[3] - sz, e[4] } end
+    end
     assert(b(cx, 0, cz) == crop, name)
     assert(b(cx, 3 + dy, cz + 1) == "observer[facing=north]", "observer faces the crop cell above the piston's (" .. name .. ")")
     assert(b(cx + 1, 2 + dy, cz) == "piston[facing=west]", "piston pushes the crop cell (" .. name .. ")")
@@ -113,6 +120,23 @@ for name, c in pairs({ bamboo_farm = { "bamboo", 1, 0, 0 }, kelp_farm = { "kelp"
     local last = wire[#wire]
     assert(last[1] == cx + 2 and last[3] == cz and b(last[1], 2 + dy, last[3]) == "stone", "the last dust powers the block beside the piston")
     assert(not b(cx, 2 + dy, cz):match("piston"))
+end
+-- The catch pit: glass all round and over the crop, a water source in one corner, the hopper over the chest in the other
+for name, c in pairs({ bamboo_farm = { 4, 2 }, sugarcane_farm = { 3, 2 } }) do   -- roof height, crop z
+    local b = at(PLANS[name].blocks(O))
+    local top = c[1]
+    for x = 0, 5 do for z = 0, 5 do
+        assert(b(x, top, z) == "glass", name .. ": roof")
+        if x == 0 or x == 5 or z == 0 or z == 5 then for y = 0, top do assert(b(x, y, z) == "glass", name .. ": wall") end end
+    end end
+    local src, east, down = 0, 0, 0
+    for _, e in ipairs(PLANS[name].blocks(O)) do
+        local x, y, z = e[1] - O.x, e[2] - O.y, e[3] - O.z
+        if e[4] == "water" and y == 0 then src = src + 1 end
+        if e[4] == "hopper[facing=east]" then east = east + 1; assert(b(x + 1, y, z):match("^hopper"), name .. ": the line runs east") end
+        if e[4] == "hopper[facing=down]" then down = down + 1; assert(b(x, y - 1, z) == "chest", name .. ": the line ends over a chest") end
+    end
+    assert(src == 4 and east == 3 and down == 1, name .. ": four sources, a line of four hoppers")
 end
 -- Melon and pumpkin: the observer sees the stem, the dust ends pointing west into the piston beside the fruit's place
 for _, name in ipairs({ "melon_farm", "pumpkin_farm" }) do

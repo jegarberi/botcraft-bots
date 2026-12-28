@@ -59,6 +59,35 @@ local function harvester(b, o, cx, cz, dy)
     add(b, o, cx + 2, 3 + dy, cz, "redstone_wire[north=none,east=none,south=side,west=none]")
 end
 
+-- The catch pit round a cut crop (bamboo, sugar cane): what a cut drops lands up to two blocks away, so the whole
+-- 4x4 round the crop is walled in with glass (light still gets through) and roofed. Its floor is water: a row of
+-- sources along the north side runs south in four parallel streams (no dead ends) to a row of hoppers, which pass
+-- what floats there east to the last one, over a chest. The stones above the piston and west of the cut cell stop
+-- items resting on a ledge and keep the water out of the pool beside the soil. The crop is at (cx, 0, cz) with its
+-- soil in the floor; the walls start two blocks out, so the plan is built with its origin moved in (see blocks()).
+local function pit(b, o, cx, cz, dy)
+    local top, used = 4 + dy, {}
+    for _, e in ipairs(b) do used[e[1] .. "," .. e[2] .. "," .. e[3]] = true end
+    local function put(x, y, z, item)
+        local k = (o.x + x) .. "," .. (o.y + y) .. "," .. (o.z + z)
+        if not used[k] then used[k] = true; add(b, o, x, y, z, item) end
+    end
+    for x = cx - 1, cx + 2 do
+        put(x, 0, cz - 1, "water")
+        put(x, -1, cz + 2, x == cx + 2 and "hopper[facing=down]" or "hopper[facing=east]")
+    end
+    put(cx + 2, -2, cz + 2, "chest")
+    put(cx - 1, 0, cz, "stone")                -- keeps the water out of the pool beside the soil
+    put(cx - 1, 2 + dy, cz, "stone")
+    put(cx + 1, 3 + dy, cz, "stone")
+    for x = cx - 2, cx + 3 do
+        for z = cz - 2, cz + 3 do
+            local edge = x == cx - 2 or x == cx + 3 or z == cz - 2 or z == cz + 3
+            for y = 0, top do put(x, y, z, (edge or y == top) and "glass" or "air") end
+        end
+    end
+end
+
 -- The pad shared by the gunpowder and iron golem farms: a dark, roofed room 9 blocks wide. The floor is two levels:
 -- every other row is a water lane (the source at x 1, the water down to its last level at x 8, so it does not
 -- spread into the shaft), the rows between are one block higher, stone, where mobs spawn (water on the lanes
@@ -196,16 +225,18 @@ local PLANS = {
         end,
     },
     bamboo_farm = {
-        size = { 4, 5, 3 },
+        size = { 6, 5, 6 },
         text = "Bamboo cut by itself: when the bamboo grows into the fourth block an observer sets a piston off that pushes"
             .. " it off at the third, so it never grows past that and the two lowest blocks keep growing. What it cuts"
-            .. " drops at the foot of the stalk (the bots pick it up). Redstone: built in creative.",
+            .. " falls into a glass catch pit with a water floor that carries it to a hopper and a chest. Redstone: built in creative.",
         blocks = function(o)
             local b = {}
+            o = { x = o.x + 1, y = o.y, z = o.z + 2 }   -- the pit's wall is two blocks out from the crop
             add(b, o, 1, -1, 0, "dirt")
             add(b, o, 1, 0, 0, "bamboo")
-            for y = 1, 4 do add(b, o, 1, y, 0, "air") end
+            for y = 1, 3 do add(b, o, 1, y, 0, "air") end
             harvester(b, o, 1, 0)
+            pit(b, o, 1, 0, 0)
             return b
         end,
     },
@@ -278,17 +309,19 @@ local PLANS = {
         end,
     },
     sugarcane_farm = {
-        size = { 4, 4, 3 },
+        size = { 6, 4, 6 },
         text = "Sugar cane cut by itself: the cane (3 tall at most) grows beside water; when it reaches the third block an"
             .. " observer sets a piston off that pushes it off at the second, so the lowest block keeps growing. What it"
-            .. " cuts drops at the foot of the cane (the bots pick it up). Redstone: built in creative.",
+            .. " cuts falls into a glass catch pit with a water floor that carries it to a hopper and a chest. Redstone: built in creative.",
         blocks = function(o)
             local b = {}
+            o = { x = o.x + 1, y = o.y, z = o.z + 1 }   -- the pit's wall is a block out from the crop
             add(b, o, 1, -1, 1, "sand")
             add(b, o, 0, -1, 1, "water")
             add(b, o, 1, 0, 1, "sugar_cane")
-            for y = 1, 3 do add(b, o, 1, y, 1, "air") end
+            for y = 1, 2 do add(b, o, 1, y, 1, "air") end
             harvester(b, o, 1, 1, -1)
+            pit(b, o, 1, 1, -1)
             return b
         end,
     },
