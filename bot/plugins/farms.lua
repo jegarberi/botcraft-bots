@@ -564,8 +564,10 @@ bot.every(300, function()
     cmd("/data merge block 603 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
     cmd("/data merge block 609 67 1564 {Items:[{Slot:0b,id:\"minecraft:beef\",count:64}]}")
     cmd("/data merge block 608 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
-    -- The golem pad: no village to make golems, so one is put on the pad when it has none; water takes it to the lava
-    cmd("/execute unless entity @e[type=iron_golem,x=684,y=65,z=1536,distance=..9] run summon iron_golem 684.5 65 1534.5 {PersistenceRequired:0b}")
+    -- The golem pad: no village to make golems, so one is dropped over the pit hopper and killed by damage (a plain
+    -- /kill or Health:0 gives no loot here); the hopper takes the iron
+    cmd("/summon iron_golem 689.5 62.2 1536.5")
+    cmd("/execute as @e[type=minecraft:iron_golem,x=689.5,y=62,z=1536.5,distance=..2] run damage @s 1000")
 end)
 
 -- Scaling up: farms_more { copies = 9 } queues that many more of every plan. Each idle builder takes the next job and
