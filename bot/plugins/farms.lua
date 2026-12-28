@@ -560,3 +560,66 @@ bot.every(300, function()
     cmd("/data merge block 614 67 1564 {Items:[{Slot:0b,id:\"minecraft:raw_iron\",count:64}]}")
     cmd("/data merge block 613 66 1564 {Items:[{Slot:0b,id:\"minecraft:coal\",count:64}]}")
 end)
+
+-- Scaling up: farms_more { copies = 9 } queues that many more of every plan. Each idle builder takes the next job and
+-- builds it on the next dry cell of a 24-block grid (x 520..880, z 1380..1740), clear of everything built so far.
+local BUILDERS = { "Bot", "Bot1", "Bot2", "Bot3", "Bot4", "Bot12" }   -- not the road crew, not Parker or Hauler
+local queue, scale_log = {}, {}
+
+local function next_site(who, size)
+    local function block(x, y, z) local b = call("get_block", { bot = who, x = x, y = y, z = z }); return b and tostring(b.block) or "" end
+    for gx = 520, 880, 24 do
+        for gz = 1380, 1740, 24 do
+            local taken = false
+            for _, b in ipairs(built) do if math.abs(b.x - gx) < 24 and math.abs(b.z - gz) < 24 then taken = true end end
+            if not taken then
+                -- the floor: from y 63 up out of a hill or down off an overhang, at most 12 steps
+                local y = 63
+                for _ = 1, 12 do
+                    if block(gx, y, gz) ~= "minecraft:air" then y = y + 1 else break end
+                end
+                for _ = 1, 12 do
+                    if block(gx, y - 1, gz) == "minecraft:air" then y = y - 1 else break end
+                end
+                local ok = true
+                for _, c in ipairs({ { 0, 0 }, { size[1] - 1, 0 }, { 0, size[3] - 1 }, { size[1] - 1, size[3] - 1 } }) do
+                    local g = block(gx + c[1], y - 1, gz + c[2])
+                    if g:match("water") or g:match("lava") or g:match(":air$") or g == "" then ok = false end
+                end
+                if ok then return { x = gx, y = y, z = gz } end
+                built[#built + 1] = { plan = "skipped", x = gx, y = y, z = gz }   -- wet or hollow: not again
+            end
+        end
+    end
+end
+
+bot.every(30, function()
+    if #queue == 0 then return end
+    for _, who in ipairs(BUILDERS) do
+        local st = call("status", { bot = who })
+        if #queue > 0 and st and st.state == "idle" and not st.building then
+            local plan = table.remove(queue, 1)
+            local o = next_site(who, PLANS[plan].size)
+            if not o then scale_log[#scale_log + 1] = plan .. ": no free cell left"; return end
+            local r, e = call("farms", { build = plan, bot = who, x = o.x, y = o.y, z = o.z })
+            scale_log[#scale_log + 1] = who .. " " .. plan .. " at " .. o.x .. " " .. o.y .. " " .. o.z .. (e and (": " .. e) or "")
+            if #scale_log > 20 then table.remove(scale_log, 1) end
+        end
+    end
+end)
+
+bot.tool{
+    name = "farms_more",
+    description = "Scale the farms up: copies=N queues N more of every farm plan, built by the idle builders (Bot, Bot1-4, Bot12) on a 24-block grid. With no argument: jobs left and the last ones started. stop=true clears the queue.",
+    params = { copies = "number", stop = "boolean" },
+    run = function(args)
+        if args.stop then queue = {} end
+        for _ = 1, math.floor(args.copies or 0) do
+            local names = {}
+            for name in pairs(PLANS) do names[#names + 1] = name end
+            table.sort(names)
+            for _, n in ipairs(names) do queue[#queue + 1] = n end
+        end
+        return { queued = #queue, last = scale_log }
+    end,
+}
