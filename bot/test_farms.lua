@@ -121,4 +121,41 @@ do
     for _, w in ipairs({ { 2, 6, 0 }, { 2, 6, 2 }, { 1, 6, 0 }, { 1, 6, 2 }, { 0, 6, 1 } }) do assert(b(w[1], w[2], w[3]) == "stone", "lane wall") end
 end
 
+-- No plan lists a cell twice
+for name, plan in pairs(PLANS) do
+    local seen = {}
+    for _, e in ipairs(plan.blocks(O)) do
+        local k = e[1] .. "," .. e[2] .. "," .. e[3]
+        assert(not seen[k], name .. " lists " .. k .. " twice")
+        seen[k] = true
+    end
+end
+
+-- Mob farms: the water stops one block short of the shaft, every hopper points into a hopper or the chest, the
+-- shaft is open from the pad to the hoppers and the fall is long enough
+for name, fall in pairs({ gunpowder_farm = 25, iron_golem_farm = 3 }) do
+    local list = PLANS[name].blocks(O)
+    local b = at(list)
+    for z = 2, 6, 2 do
+        assert(b(1, 1, z) == "water" and b(0, 1, z) == "stone", name .. ": water source")
+        for x = 2, 8 do assert(b(x, 1, z) == "air" and b(x, 0, z) == "stone", name .. ": lane over stone") end
+    end
+    for z = 1, 7 do
+        assert(b(9, 0, z) == "air" and b(9, 3, z) == "air", name .. ": shaft opens from the pad")
+        for y = -fall + 1, 0 do assert(b(9, y, z) == "air", name .. ": open shaft") end
+        assert(b(9, -fall, z):match("^hopper"), name .. ": hoppers at the foot")
+    end
+    assert(b(9, -fall, 4) == "hopper[facing=down]" and b(9, -fall - 1, 4) == "chest" and b(9, -fall, 3) == "hopper[facing=south]"
+        and b(9, -fall, 5) == "hopper[facing=north]", name .. ": the line runs to the middle")
+    assert(b(1, 4, 1) == "stone" and b(5, 4, 5) == "stone", name .. ": roofed, so dark")
+end
+do
+    local b = at(PLANS.iron_golem_farm.blocks(O))
+    for z = 1, 7 do assert(b(10, -3, z) == "lava" and b(10, -2, z) == "air" and b(10, -4, z) == "stone") end
+    for x = 1, 5, 2 do
+        assert(b(x, 1, 10) == "white_bed[facing=south,part=foot]" and b(x, 1, 11) == "white_bed[facing=south,part=head]")
+        assert(b(x, 1, 12) == "composter" and b(x, 4, 10):match("trapdoor") and b(x - 1, 2, 11) == "stone" and b(x + 1, 2, 11) == "stone")
+    end
+end
+
 print("farms: ok (" .. #PLANS.cactus_farm.blocks(O) .. ", " .. #PLANS.egg_collector.blocks(O) .. ", " .. #PLANS.auto_smelter.blocks(O) .. ", " .. #PLANS.bonemeal_composter.blocks(O) .. " blocks)")

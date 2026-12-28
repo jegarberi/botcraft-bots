@@ -58,6 +58,39 @@ local function harvester(b, o, cx, cz)
     add(b, o, cx + 2, 3, cz, "redstone_wire[north=none,east=none,south=side,west=none]")
 end
 
+-- The pad shared by the gunpowder and iron golem farms: a dark, roofed room (nothing spawns in the light) 9 blocks
+-- wide with a water lane in every other row (mobs spawn on the dry rows between them, wander into a lane and
+-- are carried east: the source is at x 1 and the water is down to its last level at x 8, so it does not spread
+-- into the shaft, the mob just walks off the edge). The shaft (tw wide, drop deep) lies along x 9, lined with
+-- stone; at its foot a line of hoppers runs to the middle one and down into a chest. A spawned mob falls drop blocks.
+local function mobfarm(b, o, tw, drop)
+    local W = 9 + tw
+    local function stone(x, y, z) add(b, o, x, y, z, "stone") end
+    for x = 0, W do
+        for z = 0, 8 do
+            if x >= 9 and x <= 8 + tw and z >= 1 and z <= 7 then add(b, o, x, 0, z, "air") else stone(x, 0, z) end
+            stone(x, 4, z)
+            for y = 1, 3 do
+                if x == 0 or x == W or z == 0 or z == 8 then stone(x, y, z)
+                elseif not (x == 1 and y == 1 and z % 2 == 0) then add(b, o, x, y, z, "air") end
+            end
+        end
+    end
+    for z = 2, 6, 2 do add(b, o, 1, 1, z, "water") end
+    for y = -drop, -1 do
+        for z = 1, 7 do stone(8, y, z); stone(W, y, z) end
+        for x = 9, 8 + tw do
+            stone(x, y, 0); stone(x, y, 8)
+            for z = 1, 7 do if y > -drop then add(b, o, x, y, z, "air") end end
+        end
+    end
+    for x = 8, W do for z = 0, 8 do if not (x == 9 and z == 4) then stone(x, -drop - 1, z) end end end
+    for z = 1, 7 do
+        add(b, o, 9, -drop, z, z == 4 and "hopper[facing=down]" or z < 4 and "hopper[facing=south]" or "hopper[facing=north]")
+    end
+    add(b, o, 9, -drop - 1, 4, "chest")
+end
+
 local PLANS = {
     cactus_farm = {
         size = { 5, 6, 5 },
@@ -156,6 +189,48 @@ local PLANS = {
             return b
         end,
     },
+    gunpowder_farm = {
+        size = { 11, 5, 9 },
+        text = "A mob farm for gunpowder (and bones, string, arrows): a dark roofed pad with water lanes; creepers, skeletons,"
+            .. " zombies and spiders spawn on it, are carried to the shaft and fall 25 blocks, which kills them; what they"
+            .. " drop goes through the hoppers into the chest at the foot. The shaft is dug below the floor. Keep"
+            .. " away from it for the first minutes: nothing spawns in sight of a player closer than 24 blocks.",
+        blocks = function(o)
+            local b = {}
+            mobfarm(b, o, 1, 25)
+            return b
+        end,
+    },
+    iron_golem_farm = {
+        size = { 12, 5, 14 },
+        text = "Iron from golems: three villagers, each in a cell with a bed and a composter (the bots lead them in and close"
+            .. " the trapdoor over each cell), make golems spawn on the dry rows of the pad next to them. Water carries the"
+            .. " golem to a 2-wide pit whose floor is lava on one side: it burns, and the iron it drops goes through the"
+            .. " hoppers into the chest. Takes a day to start (the villagers must sleep and work). The villagers come first:"
+            .. " this plan only builds the farm.",
+        blocks = function(o)
+            local b = {}
+            mobfarm(b, o, 2, 3)
+            for z = 1, 7 do add(b, o, 10, -3, z, "lava") end   -- (over the stone this farm's hoppers do not use)
+            for x = 0, 6 do
+                for z = 9, 13 do
+                    add(b, o, x, 0, z, "stone")
+                    if not (x % 2 == 1 and z == 10) then add(b, o, x, 4, z, "stone") end
+                    for y = 1, 3 do
+                        if x % 2 == 0 or z == 9 or z == 13 then add(b, o, x, y, z, "stone")
+                        elseif not (y == 1 and z >= 10 and z <= 12) then add(b, o, x, y, z, "air") end
+                    end
+                end
+            end
+            for x = 1, 5, 2 do
+                add(b, o, x, 1, 10, "white_bed[facing=south,part=foot]")
+                add(b, o, x, 1, 11, "white_bed[facing=south,part=head]")
+                add(b, o, x, 1, 12, "composter")
+                add(b, o, x, 4, 10, "oak_trapdoor[half=bottom,open=false]")
+            end
+            return b
+        end,
+    },
 }
 
 -- What a plan takes: blocks by item, water in buckets (not counting the cleared air)
@@ -249,7 +324,7 @@ end
 
 bot.tool{
     name = "farms",
-    description = "Automatic farms, block by block: cactus_farm (cactus broken off by a fence as it grows, washed by water into a hopper and a chest; no redstone), egg_collector (a one-block fence pen over a hopper and a chest: the eggs the chickens lay are collected; chickens are led in through its gate) auto_smelter, auto_smoker and auto_blast_furnace (chest, hopper, furnace, smoker or blast furnace, hopper, chest, with a fuel chest and hopper at the side) bonemeal_composter (chest, hopper, composter, hopper, chest: seeds in, bone meal out), bamboo_farm and kelp_farm (observer, redstone dust and piston cut the crop as it grows; the kelp floats to a hopper and a chest; redstone, so built in creative). With no argument: each plan, its size and materials. build=<plan> with x y z (its lowest corner, at floor level): the team builds it there; build=<plan> with bot=<name>: that bot builds it alone at a free spot near itself. built=true: the farms put up so far. The farmers build the cactus farm and egg collector on their own and lead chickens into it, the blacksmiths the smelter.",
+    description = "Automatic farms, block by block: cactus_farm (cactus broken off by a fence as it grows, washed by water into a hopper and a chest; no redstone), egg_collector (a one-block fence pen over a hopper and a chest: the eggs the chickens lay are collected; chickens are led in through its gate) auto_smelter, auto_smoker and auto_blast_furnace (chest, hopper, furnace, smoker or blast furnace, hopper, chest, with a fuel chest and hopper at the side) bonemeal_composter (chest, hopper, composter, hopper, chest: seeds in, bone meal out), gunpowder_farm (a dark pad with water lanes, a 25-deep shaft that kills what spawns, hoppers and a chest) and iron_golem_farm (three villager cells with a bed and a composter each, a pad, a lava pit; the villagers are brought by the bots), bamboo_farm and kelp_farm (observer, redstone dust and piston cut the crop as it grows; the kelp floats to a hopper and a chest; redstone, so built in creative). With no argument: each plan, its size and materials. build=<plan> with x y z (its lowest corner, at floor level): the team builds it there; build=<plan> with bot=<name>: that bot builds it alone at a free spot near itself. built=true: the farms put up so far. The farmers build the cactus farm and egg collector on their own and lead chickens into it, the blacksmiths the smelter.",
     params = { build = "string", bot = "string", x = "number", y = "number", z = "number", built = "boolean" },
     run = function(args)
         if args.built then return built end
