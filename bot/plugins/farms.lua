@@ -46,16 +46,17 @@ end
 -- pushed), so everything from y 2 up is harvested and the two lowest stay to regrow. The observer never watches
 -- the cell the piston works in, or the piston's own head would set it off again and again.
 -- Needs redstone dust, so it goes up in creative (by command).
-local function harvester(b, o, cx, cz)
-    local function stone(x, y, z) add(b, o, x, y, z, "stone") end
+local function harvester(b, o, cx, cz, dy)
+    dy = dy or 0   -- sugar cane is only 3 tall: the whole harvester one lower
+    local function stone(x, y, z) add(b, o, x, y + dy, z, "stone") end
     for _, d in ipairs({ { 0, 2 }, { 1, 2 }, { 2, 2 }, { 2, 1 }, { 2, 0 } }) do stone(cx + d[1], 2, cz + d[2]) end
-    add(b, o, cx + 1, 2, cz, "piston[facing=west]")
-    add(b, o, cx, 3, cz + 1, "observer[facing=north]")
-    add(b, o, cx, 3, cz + 2, "redstone_wire[north=side,east=side,south=none,west=none]")
-    add(b, o, cx + 1, 3, cz + 2, "redstone_wire[north=none,east=side,south=none,west=side]")
-    add(b, o, cx + 2, 3, cz + 2, "redstone_wire[north=side,east=none,south=none,west=side]")
-    add(b, o, cx + 2, 3, cz + 1, "redstone_wire[north=side,east=none,south=side,west=none]")
-    add(b, o, cx + 2, 3, cz, "redstone_wire[north=none,east=none,south=side,west=none]")
+    add(b, o, cx + 1, 2 + dy, cz, "piston[facing=west]")
+    add(b, o, cx, 3 + dy, cz + 1, "observer[facing=north]")
+    add(b, o, cx, 3 + dy, cz + 2, "redstone_wire[north=side,east=side,south=none,west=none]")
+    add(b, o, cx + 1, 3 + dy, cz + 2, "redstone_wire[north=none,east=side,south=none,west=side]")
+    add(b, o, cx + 2, 3 + dy, cz + 2, "redstone_wire[north=side,east=none,south=none,west=side]")
+    add(b, o, cx + 2, 3 + dy, cz + 1, "redstone_wire[north=side,east=none,south=side,west=none]")
+    add(b, o, cx + 2, 3 + dy, cz, "redstone_wire[north=none,east=none,south=side,west=none]")
 end
 
 -- The pad shared by the gunpowder and iron golem farms: a dark, roofed room (nothing spawns in the light) 9 blocks
@@ -89,6 +90,49 @@ local function mobfarm(b, o, tw, drop)
         add(b, o, 9, -drop, z, z == 4 and "hopper[facing=down]" or z < 4 and "hopper[facing=south]" or "hopper[facing=north]")
     end
     add(b, o, 9, -drop - 1, 4, "chest")
+end
+
+-- Melon or pumpkin: the stem on farmland with the fruit's place east of it (the other sides are blocked). An
+-- observer south of the stem sees it change when the fruit grows (and at every growth stage: a push at an empty
+-- place does nothing), its back powers a dust line that comes round to the piston's east side and points into it;
+-- the piston pushes the fruit, which breaks and drops. Redstone: built in creative.
+local function fruitfarm(seed)
+    return {
+        size = { 6, 3, 4 },
+        text = "A " .. seed:gsub("_seeds", "") .. " cut by itself: the stem grows the fruit east of it, an observer sees the stem change and"
+            .. " sets off a piston that pushes the fruit off (what it drops lies on the ground there, the bots pick it up). Water"
+            .. " beside the farmland keeps it wet. Redstone: built in creative.",
+        blocks = function(o)
+            local b = {}
+            add(b, o, 1, -1, 1, "farmland[moisture=7]")
+            add(b, o, 2, -1, 1, "farmland[moisture=7]")
+            add(b, o, 0, -1, 1, "water")
+            add(b, o, 1, 0, 1, seed)
+            add(b, o, 2, 0, 1, "air")
+            add(b, o, 1, 0, 0, "stone")                            -- the stem's north and west sides
+            add(b, o, 0, 0, 1, "stone")
+            add(b, o, 2, 0, 0, "stone")                            -- the fruit's north side
+            add(b, o, 2, 0, 2, "stone")                            -- and south side
+            add(b, o, 3, 0, 1, "piston[facing=west]")
+            add(b, o, 1, 0, 2, "observer[facing=north]")
+            local path = { { 1, 3 }, { 2, 3 }, { 3, 3 }, { 4, 3 }, { 5, 3 }, { 5, 2 }, { 5, 1 }, { 4, 1 } }
+            for i, c in ipairs(path) do
+                add(b, o, c[1], -1, c[2], "stone")
+                local p, n = path[i - 1], path[i + 1]
+                local w = { north = "none", east = "none", south = "none", west = "none" }
+                for _, q in ipairs({ p, n }) do
+                    if q then
+                        local dx, dz = q[1] - c[1], q[2] - c[2]
+                        w[dx == 1 and "east" or dx == -1 and "west" or dz == 1 and "south" or "north"] = "side"
+                    end
+                end
+                if i == 1 then w.north = "side" end                -- towards the observer
+                if i == #path then w.east = "side" end             -- the end points west into the piston
+                add(b, o, c[1], 0, c[2], ("redstone_wire[north=%s,east=%s,south=%s,west=%s]"):format(w.north, w.east, w.south, w.west))
+            end
+            return b
+        end,
+    }
 end
 
 local PLANS = {
@@ -231,6 +275,40 @@ local PLANS = {
             return b
         end,
     },
+    sugarcane_farm = {
+        size = { 4, 4, 3 },
+        text = "Sugar cane cut by itself: the cane (3 tall at most) grows beside water; when it reaches the third block an"
+            .. " observer sets a piston off that pushes it off at the second, so the lowest block keeps growing. What it"
+            .. " cuts drops at the foot of the cane (the bots pick it up). Redstone: built in creative.",
+        blocks = function(o)
+            local b = {}
+            add(b, o, 1, -1, 1, "sand")
+            add(b, o, 0, -1, 1, "water")
+            add(b, o, 1, 0, 1, "sugar_cane")
+            for y = 1, 3 do add(b, o, 1, y, 1, "air") end
+            harvester(b, o, 1, 1, -1)
+            return b
+        end,
+    },
+    melon_farm = fruitfarm("melon_seeds"),
+    pumpkin_farm = fruitfarm("pumpkin_seeds"),
+    bonemeal_chain = {
+        size = { 7, 5, 1 },
+        text = "Three bone-meal composters side by side: seeds in each top chest drop through a hopper into its composter,"
+            .. " the bone meal goes down into a hopper line that runs east to one chest.",
+        blocks = function(o)
+            local b = {}
+            for x = 0, 5 do add(b, o, x, 1, 0, "hopper[facing=east]") end
+            add(b, o, 6, 1, 0, "hopper[facing=down]")
+            add(b, o, 6, 0, 0, "chest")                            -- all the bone meal
+            for x = 0, 4, 2 do
+                add(b, o, x, 2, 0, "composter")
+                add(b, o, x, 3, 0, "hopper[facing=down]")
+                add(b, o, x, 4, 0, "chest")                        -- what goes in
+            end
+            return b
+        end,
+    },
 }
 
 -- What a plan takes: blocks by item, water in buckets (not counting the cleared air)
@@ -324,7 +402,7 @@ end
 
 bot.tool{
     name = "farms",
-    description = "Automatic farms, block by block: cactus_farm (cactus broken off by a fence as it grows, washed by water into a hopper and a chest; no redstone), egg_collector (a one-block fence pen over a hopper and a chest: the eggs the chickens lay are collected; chickens are led in through its gate) auto_smelter, auto_smoker and auto_blast_furnace (chest, hopper, furnace, smoker or blast furnace, hopper, chest, with a fuel chest and hopper at the side) bonemeal_composter (chest, hopper, composter, hopper, chest: seeds in, bone meal out), gunpowder_farm (a dark pad with water lanes, a 25-deep shaft that kills what spawns, hoppers and a chest) and iron_golem_farm (three villager cells with a bed and a composter each, a pad, a lava pit; the villagers are brought by the bots), bamboo_farm and kelp_farm (observer, redstone dust and piston cut the crop as it grows; the kelp floats to a hopper and a chest; redstone, so built in creative). With no argument: each plan, its size and materials. build=<plan> with x y z (its lowest corner, at floor level): the team builds it there; build=<plan> with bot=<name>: that bot builds it alone at a free spot near itself. built=true: the farms put up so far. The farmers build the cactus farm and egg collector on their own and lead chickens into it, the blacksmiths the smelter.",
+    description = "Automatic farms, block by block: cactus_farm (cactus broken off by a fence as it grows, washed by water into a hopper and a chest; no redstone), egg_collector (a one-block fence pen over a hopper and a chest: the eggs the chickens lay are collected; chickens are led in through its gate) auto_smelter, auto_smoker and auto_blast_furnace (chest, hopper, furnace, smoker or blast furnace, hopper, chest, with a fuel chest and hopper at the side) bonemeal_composter (chest, hopper, composter, hopper, chest: seeds in, bone meal out), gunpowder_farm (a dark pad with water lanes, a 25-deep shaft that kills what spawns, hoppers and a chest) and iron_golem_farm (three villager cells with a bed and a composter each, a pad, a lava pit; the villagers are brought by the bots), sugarcane_farm, melon_farm and pumpkin_farm (the same observer, dust and piston cutters), bonemeal_chain (three composters on one output chest), bamboo_farm and kelp_farm (observer, redstone dust and piston cut the crop as it grows; the kelp floats to a hopper and a chest; redstone, so built in creative). With no argument: each plan, its size and materials. build=<plan> with x y z (its lowest corner, at floor level): the team builds it there; build=<plan> with bot=<name>: that bot builds it alone at a free spot near itself. built=true: the farms put up so far. The farmers build the cactus farm and egg collector on their own and lead chickens into it, the blacksmiths the smelter.",
     params = { build = "string", bot = "string", x = "number", y = "number", z = "number", built = "boolean" },
     run = function(args)
         if args.built then return built end

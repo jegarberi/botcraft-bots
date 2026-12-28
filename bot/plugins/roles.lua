@@ -634,6 +634,10 @@ table.insert(ROLES.farmers.actions, { name = "build auto smoker", run = function
 table.insert(ROLES.farmers.actions, { name = "build bamboo farm", run = function(ctx) return build_farm(ctx, "bamboo_farm") end })
 table.insert(ROLES.farmers.actions, { name = "build kelp farm", run = function(ctx) return build_farm(ctx, "kelp_farm") end })
 table.insert(ROLES.farmers.actions, { name = "build gunpowder farm", run = function(ctx) return build_farm(ctx, "gunpowder_farm") end })
+table.insert(ROLES.farmers.actions, { name = "build sugarcane farm", run = function(ctx) return build_farm(ctx, "sugarcane_farm") end })
+table.insert(ROLES.farmers.actions, { name = "build melon farm", run = function(ctx) return build_farm(ctx, "melon_farm") end })
+table.insert(ROLES.farmers.actions, { name = "build pumpkin farm", run = function(ctx) return build_farm(ctx, "pumpkin_farm") end })
+table.insert(ROLES.farmers.actions, { name = "build bonemeal chain", run = function(ctx) return build_farm(ctx, "bonemeal_chain") end })
 table.insert(ROLES.blacksmiths.actions, { name = "build iron golem farm", run = function(ctx) return build_farm(ctx, "iron_golem_farm") end })
 
 local ORDER = { "bakers", "farmers", "butchers", "miners", "builders", "soldiers", "blacksmiths", "explorers", "fishers", "lumberjacks", "carpenters" }

@@ -92,13 +92,13 @@ end
 
 -- Bamboo and kelp: the observer watches the cell above the one the piston pushes, its back is the dust line, the
 -- dust is one chain of neighbours on stone that ends on the block beside the piston
-for name, crop in pairs({ bamboo_farm = "bamboo", kelp_farm = "kelp" }) do
+for name, c in pairs({ bamboo_farm = { "bamboo", 1, 0, 0 }, kelp_farm = { "kelp", 3, 1, 0 }, sugarcane_farm = { "sugar_cane", 1, 1, -1 } }) do
+    local crop, cx, cz, dy = c[1], c[2], c[3], c[4]
     local list = PLANS[name].blocks(O)
     local b = at(list)
-    local cx, cz = name == "bamboo_farm" and 1 or 3, name == "bamboo_farm" and 0 or 1
     assert(b(cx, 0, cz) == crop, name)
-    assert(b(cx, 3, cz + 1) == "observer[facing=north]", "observer faces the crop cell at y 3 (" .. name .. ")")
-    assert(b(cx + 1, 2, cz) == "piston[facing=west]", "piston pushes the crop cell at y 2 (" .. name .. ")")
+    assert(b(cx, 3 + dy, cz + 1) == "observer[facing=north]", "observer faces the crop cell above the piston's (" .. name .. ")")
+    assert(b(cx + 1, 2 + dy, cz) == "piston[facing=west]", "piston pushes the crop cell (" .. name .. ")")
     local wire = {}
     for _, e in ipairs(list) do
         if e[4]:match("^redstone_wire") then
@@ -108,11 +108,30 @@ for name, crop in pairs({ bamboo_farm = "bamboo", kelp_farm = "kelp" }) do
     end
     assert(#wire == 5 and wire[1][1] == cx and wire[1][3] == cz + 2, "the first dust is behind the observer (" .. name .. ")")
     for i = 2, #wire do
-        assert(math.abs(wire[i][1] - wire[i - 1][1]) + math.abs(wire[i][3] - wire[i - 1][3]) == 1 and wire[i][2] == 3, "dust chain")
+        assert(math.abs(wire[i][1] - wire[i - 1][1]) + math.abs(wire[i][3] - wire[i - 1][3]) == 1 and wire[i][2] == 3 + dy, "dust chain")
     end
     local last = wire[#wire]
-    assert(last[1] == cx + 2 and last[3] == cz and b(last[1], 2, last[3]) == "stone", "the last dust powers the block beside the piston")
-    assert(not b(cx, 2, cz):match("piston"))
+    assert(last[1] == cx + 2 and last[3] == cz and b(last[1], 2 + dy, last[3]) == "stone", "the last dust powers the block beside the piston")
+    assert(not b(cx, 2 + dy, cz):match("piston"))
+end
+-- Melon and pumpkin: the observer sees the stem, the dust ends pointing west into the piston beside the fruit's place
+for _, name in ipairs({ "melon_farm", "pumpkin_farm" }) do
+    local list = PLANS[name].blocks(O)
+    local b = at(list)
+    assert(b(1, 0, 1):match("_seeds$") and b(1, -1, 1):match("^farmland") and b(0, -1, 1) == "water", name)
+    assert(b(1, 0, 2) == "observer[facing=north]" and b(3, 0, 1) == "piston[facing=west]" and b(2, 0, 1) == "air", name)
+    for _, w in ipairs({ { 1, 0, 0 }, { 0, 0, 1 }, { 2, 0, 0 }, { 2, 0, 2 } }) do assert(b(w[1], w[2], w[3]) == "stone", name .. ": the fruit has one way to grow") end
+    local wire = {}
+    for _, e in ipairs(list) do if e[4]:match("^redstone_wire") then wire[#wire + 1] = e end end
+    assert(#wire == 8 and wire[1][1] - O.x == 1 and wire[1][3] - O.z == 3 and wire[8][1] - O.x == 4 and wire[8][3] - O.z == 1 and wire[8][4]:match("east=side"), name .. ": dust")
+    for i = 2, 8 do assert(math.abs(wire[i][1] - wire[i - 1][1]) + math.abs(wire[i][3] - wire[i - 1][3]) == 1, name .. ": dust chain") end
+end
+-- Composter chain: the hopper line runs east to the chest, each composter drains into it
+do
+    local b = at(PLANS.bonemeal_chain.blocks(O))
+    for x = 0, 5 do assert(b(x, 1, 0) == "hopper[facing=east]") end
+    assert(b(6, 1, 0) == "hopper[facing=down]" and b(6, 0, 0) == "chest")
+    for x = 0, 4, 2 do assert(b(x, 2, 0) == "composter" and b(x, 3, 0) == "hopper[facing=down]" and b(x, 4, 0) == "chest") end
 end
 do
     local b = at(PLANS.kelp_farm.blocks(O))
