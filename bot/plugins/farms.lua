@@ -572,6 +572,9 @@ bot.every(300, function()
     local COOK = { auto_smelter = "cactus", auto_smoker = "beef", auto_blast_furnace = "raw_iron" }
     for _, s in ipairs(built) do
         if COOK[s.plan] then
+            -- the builders give up the furnace itself (a block entity they could not place): set it by command
+            local kind = ({ auto_smelter = "furnace", auto_smoker = "smoker", auto_blast_furnace = "blast_furnace" })[s.plan]
+            cmd(("/execute unless block %d %d %d minecraft:%s run setblock %d %d %d minecraft:%s"):format(s.x + 1, s.y + 2, s.z, kind, s.x + 1, s.y + 2, s.z, kind))
             stock(s.x + 1, s.y + 4, s.z, COOK[s.plan]); stock(s.x, s.y + 3, s.z, "coal")
         elseif s.plan == "bonemeal_composter" then stock(s.x, s.y + 4, s.z, "wheat_seeds")
         elseif s.plan == "bonemeal_chain" then for dx = 0, 4, 2 do stock(s.x + dx, s.y + 4, s.z, "wheat_seeds") end
