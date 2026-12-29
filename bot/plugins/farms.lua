@@ -576,7 +576,13 @@ bot.every(300, function()
             local kind = ({ auto_smelter = "furnace", auto_smoker = "smoker", auto_blast_furnace = "blast_furnace" })[s.plan]
             cmd(("/execute unless block %d %d %d minecraft:%s run setblock %d %d %d minecraft:%s"):format(s.x + 1, s.y + 2, s.z, kind, s.x + 1, s.y + 2, s.z, kind))
             stock(s.x + 1, s.y + 4, s.z, COOK[s.plan]); stock(s.x, s.y + 3, s.z, "coal")
-        elseif s.plan == "bonemeal_composter" then stock(s.x, s.y + 4, s.z, "wheat_seeds")
+        elseif s.plan == "bonemeal_composter" then
+            -- the builders also leave the lower half out of some copies: the composter, its hopper and the output chest
+            for _, c in ipairs({ { 0, "chest" }, { 1, "hopper[facing=down]" }, { 2, "composter" } }) do
+                local name = c[2]:match("^[%a_]+")
+                cmd(("/execute unless block %d %d %d minecraft:%s run setblock %d %d %d minecraft:%s"):format(s.x, s.y + c[1], s.z, name, s.x, s.y + c[1], s.z, c[2]))
+            end
+            stock(s.x, s.y + 4, s.z, "wheat_seeds")
         elseif s.plan == "bonemeal_chain" then for dx = 0, 4, 2 do stock(s.x + dx, s.y + 4, s.z, "wheat_seeds") end
         elseif s.plan == "iron_golem_farm" then
             cmd(("/summon iron_golem %.1f %.1f %.1f"):format(s.x + 9.5, s.y - 1.8, s.z + 4.5))
